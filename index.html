@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Pi Lab: Mode 1 Interactive Calculator</title>
+    <style>
+        body { margin: 0; background: #050505; color: #00ffcc; font-family: 'Courier New', monospace; overflow: hidden; }
+        #ui-panel { position: absolute; top: 0; left: 0; width: 260px; height: 100%; background: rgba(10, 10, 10, 0.95); border-right: 2px solid #00ffcc; padding: 20px; box-sizing: border-box; z-index: 10; }
+        .mode-section { margin-bottom: 30px; border: 1px solid #333; padding: 10px; border-radius: 5px; }
+        h2 { font-size: 1rem; color: #fff; text-transform: uppercase; letter-spacing: 2px; border-bottom: 1px solid #00ffcc; padding-bottom: 5px; }
+        button { width: 100%; padding: 8px; margin: 4px 0; background: #111; border: 1px solid #00ffcc; color: #00ffcc; cursor: pointer; transition: 0.2s; }
+        button:hover { background: #00ffcc; color: #000; }
+        button.active { background: #00ffcc; color: #000; font-weight: bold; }
+        input { width: 100%; background: #000; border: 1px solid #00ffcc; color: #fff; padding: 8px; margin: 5px 0; box-sizing: border-box; text-align: center; }
+        
+        /* Calculator (76) Styling */
+        #calc-display { 
+            position: absolute; top: 20px; right: 20px; width: 300px; 
+            background: #111; border: 2px solid #ffcc00; padding: 15px; 
+            display: none; box-shadow: 0 0 20px rgba(255, 204, 0, 0.3); z-index: 20;
+        }
+        .calc-header { color: #ffcc00; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #333; }
+        .calc-screen { background: #000; color: #0f0; padding: 10px; font-size: 1.2rem; text-align: right; border: 1px solid #333; margin-bottom: 10px; }
+        
+        #countdown-overlay { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 5rem; color: #fff; text-shadow: 0 0 20px #00ffcc; pointer-events: none; display: none; }
+        canvas { display: block; cursor: crosshair; }
+    </style>
+</head>
+<body>
+
+<div id="countdown-overlay">3</div>
+
+<div id="calc-display">
+    <div class="calc-header">MODE 1 CALCULATOR (76)</div>
+    <div class="calc-screen" id="calc-screen-val">0.0000</div>
+    <div id="calc-details" style="font-size: 0.8rem; color: #888;">Tap a fraction to compute...</div>
+    <button onclick="closeCalc()" style="border-color: #ff4444; color: #ff4444; margin-top: 10px;">CLOSE</button>
+</div>
+
+<div id="ui-panel">
+    <div class="mode-section">
+        <h2>Mode 1: Leaderboards</h2>
+        <button onclick="setMode1(10)" id="m1-10">TOP 10</button>
+        <button onclick="setMode1(20)" id="m1-20">TOP 20</button>
+        <button onclick="setMode1(30)" id="m1-30">TOP 30</button>
+        <button onclick="setMode1(100)" id="m1-100">TOP 100</button>
+    </div>
+
+    <div class="mode-section">
+        <h2>Mode 2: Lab Scan</h2>
+        <input type="number" id="numIn" placeholder="Numerator">
+        <input type="number" id="denIn" placeholder="Denominator">
+        <button onclick="startLabScan()" id="m2-btn">ANALYZE FRACTION</button>
+    </div>
+    <p style="font-size: 0.7rem; color: #666;">Tip: Tap the red dots in Mode 1 to use the Calculator (76).</p>
+</div>
+
+<canvas id="renderCanvas"></canvas>
+
+<script>
+    const canvas = document.getElementById('renderCanvas');
+    const ctx = canvas.getContext('2d');
+    const overlay = document.getElementById('countdown-overlay');
+    const PI = Math.PI;
+
+    const topFractions = [
+        {n: 3, d: 1}, {n: 13, d: 4}, {n: 16, d: 5}, {n: 19, d: 6}, {n: 22, d: 7},
+        {n: 179, d: 57}, {n: 201, d: 64}, {n: 223, d: 71}, {n: 311, d: 99}, {n: 333, d: 106},
+        {n: 355, d: 113}, {n: 52163, d: 16604}, {n: 103993, d: 33102}, {n: 104348, d: 33215},
+        {n: 833719, d: 265381}, {n: 431304193, d: 137289045}
+    ];
+
+    let currentMode = 1;
+    let activeList = [];
+    let particles = [];
+    let isScanning = false;
+
+    // Track circle positions for clicking
+    let hitboxes = [];
+
+    function setMode1(count) {
+        if(isScanning) return;
+        currentMode = 1;
+        activeList = topFractions.slice(-count);
+        updateButtons(`m1-${count}`);
+        closeCalc();
+    }
+
+    function startLabScan() {
+        const n = parseFloat(document.getElementById('numIn').value);
+        const d = parseFloat(document.getElementById('denIn').value);
+        if(!n || !d || isScanning) return;
+        isScanning = true; currentMode = 2;
+        overlay.style.display = 'block';
+        let count = 3; overlay.innerText = count;
+        const timer = setInterval(() => {
+            count--;
+            if(count > 0) overlay.innerText = count;
+            else { clearInterval(timer); overlay.style.display = 'none'; isScanning = false; createBurst(window.innerWidth/2, window.innerHeight/2); }
+        }, 800);
+    }
+
+    // Calculator Logic (76)
+    canvas.addEventListener('click', (e) => {
+        if(currentMode !== 1) return;
+        hitboxes.forEach(box => {
+            const dist = Math.hypot(e.clientX - box.x, e.clientY - box.y);
+            if(dist < 15) {
+                document.getElementById('calc-display').style.display = 'block';
+                const val = box.n / box.d;
+                document.getElementById('calc-screen-val').innerText = val.toFixed(10);
+                document.getElementById('calc-details').innerText = `${box.n} ÷ ${box.d}\nDiff from PI: ${Math.abs(PI - val).toExponential(5)}`;
+                createBurst(box.x, box.y);
+            }
+        });
+    });
+
+    function closeCalc() { document.getElementById('calc-display').style.display = 'none'; }
+
+    function createBurst(x, y) {
+        for(let i=0; i<20; i++) {
+            particles.push({
+                x, y, 
+                vx: (Math.random()-0.5)*10, vy: (Math.random()-0.5)*10, 
+                life: 1.0, color: '#ffcc00'
+            });
+        }
+    }
+
+    function updateButtons(id) {
+        document.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+    }
+
+    function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function draw() {
+        ctx.fillStyle = '#050505';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        const centerX = (canvas.width + 260) / 2;
+        
+        ctx.strokeStyle = '#00ffcc'; ctx.setLineDash([10, 10]);
+        ctx.beginPath(); ctx.moveTo(centerX, 0); ctx.lineTo(centerX, canvas.height); ctx.stroke();
+        ctx.setLineDash([]);
+
+        if (currentMode === 1) {
+            hitboxes = [];
+            const step = canvas.height / (activeList.length + 1);
+            activeList.forEach((f, i) => {
+                const val = f.n / f.d;
+                const x = centerX + (val - PI) * 150000;
+                const y = (i + 1) * step;
+                
+                ctx.fillStyle = '#ff3366';
+                ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI*2); ctx.fill();
+                hitboxes.push({x, y, n: f.n, d: f.d});
+                
+                ctx.fillStyle = '#eee'; ctx.font = '10px monospace';
+                ctx.fillText(`${f.n}/${f.d}`, x + 12, y + 4);
+            });
+        }
+
+        // Particles (Wow/43 effect)
+        particles.forEach((p, i) => {
+            p.x += p.vx; p.y += p.vy; p.life -= 0.02;
+            ctx.globalAlpha = p.life; ctx.fillStyle = p.color;
+            ctx.fillRect(p.x, p.y, 3, 3);
+            if(p.life <= 0) particles.splice(i, 1);
+        });
+        ctx.globalAlpha = 1.0;
+
+        requestAnimationFrame(draw);
+    }
+    setMode1(10);
+    draw();
+</script>
+</body>
+</html>
